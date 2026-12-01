@@ -16,9 +16,9 @@ docker compose up -d
 
 Open `http://<vps-ip>:8188` in your browser. Canvas, live previews, file browser, uploads, and ffmpeg-backed video nodes work from the browser.
 
-## In-UI model downloads (no new window)
+## In-UI model downloads (use Manager, not the template panel)
 
-The image runs with `--enable-manager`. Clicking **Download** in the browser calls the backend (`/manager/*` API) with progress in-page — the browser never opens a new external window. Downloads only happen when you click, never in the background. To use a model immediately, you can also copy it into the matching folder, e.g. `./models/checkpoints/foo.safetensors`, and it appears in the dropdown automatically.
+The image runs with `--enable-manager`, so **Manager → Model Manager** (left sidebar) downloads via the backend (`/manager/*` API) with progress in-page into `/opt/ComfyUI/models` on the VPS — no new window. Clicking the template "Workflow Overview → Missing Models → Download" button does **not** do this: that button is frontend code (comfyui_frontend, separate repo) and always opens a direct huggingface.co link in a new tab, which saves to your laptop's Downloads folder (your second screenshot). Cancel that and use Model Manager for the same filename instead. Downloads only happen when you click, never in the background.
 
 ## HTTPS + password (recommended for internet access)
 

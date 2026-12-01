@@ -47,9 +47,13 @@ VOLUME ["/opt/ComfyUI/models", "/opt/ComfyUI/input", "/opt/ComfyUI/output", "/op
 HEALTHCHECK --start-period=120s --interval=30s --timeout=10s --retries=3 \
     CMD curl -sf http://localhost:8188/system_stats || exit 1
 
-# In-UI downloads via ComfyUI-Manager: clicking a model in the browser
-# downloads it through the backend (/manager/* API) with progress in-page —
-# no new-window external links. Downloads only happen when the user clicks
-# Download in the UI (no background fetching).
+# Manager enabled: Manager's own Model Manager downloads via the backend
+# (/manager/* API) with progress in-page, no new-window external links.
+# NOTE: the template "Workflow Overview -> Missing Models" panel's Download
+# buttons are frontend code (comfyui_frontend, separate repo) and always
+# open a direct huggingface.co link in a new browser tab — they do NOT
+# call this backend. Use Manager -> Model Manager to download that same
+# file into /opt/ComfyUI/models on the VPS instead.
+# Downloads only happen when the user clicks (no background fetching).
 ENTRYPOINT ["/opt/ComfyUI/docker-entrypoint.sh"]
 CMD ["python", "main.py", "--listen", "0.0.0.0", "--port", "8188", "--enable-manager", "--disable-auto-launch"]

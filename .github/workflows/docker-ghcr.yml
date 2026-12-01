@@ -1,6 +1,8 @@
 name: Docker (GHCR)
 
-# Build the CUDA image and publish to ghcr.io/<owner>/<repo>:latest on push.
+# Build the CUDA image and publish to ghcr.io/<owner>/<repo>.
+# Tags: latest (default branch), the ComfyUI version from comfyui_version.py,
+# that version with a -cu130 suffix for pinning, git tags, and the short sha.
 # Uses $GITHUB_TOKEN (packages:write) — no extra secrets needed.
 
 on:
@@ -29,6 +31,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Read ComfyUI version
+        id: version
+        run: echo "value=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' comfyui_version.py)" >> $GITHUB_OUTPUT
+
       - name: Image metadata (tags)
         id: meta
         uses: docker/metadata-action@v5
@@ -36,6 +42,8 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ steps.version.outputs.value }}
+            type=raw,value=${{ steps.version.outputs.value }}-cu130
             type=ref,event=tag
             type=sha,format=short
 
