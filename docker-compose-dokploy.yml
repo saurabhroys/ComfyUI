@@ -1,25 +1,40 @@
 services:
   comfyui:
-    image: pytorch/pytorch:2.7.0-cuda12.6-cudnn9-runtime
+    image: pytorch/pytorch:2.9.1-cuda13.0-cudnn9-runtime
     container_name: comfyui
     working_dir: /app/ComfyUI
+    # Host side only: publish container :8188 on the Tailscale interface.
+    # The container itself has no Tailscale IP — ComfyUI must listen on 0.0.0.0.
     ports:
       - "100.87.19.97:8188:8188"
     networks:
       - dokploy-network
     volumes:
       - /opt/comfyui-data:/app
+    environment:
+      # Local-only: no external model downloads / links at workflow time.
+      - HF_HUB_OFFLINE=1
+      - TRANSFORMERS_OFFLINE=1
+      - HF_HUB_DISABLE_TELEMETRY=1
+      - DO_NOT_TRACK=1
+      - DEBIAN_FRONTEND=noninteractive
     command:
       - bash
       - -c
       - |
         set -e
-        apt-get update && apt-get install -y git libgl1 libglib2.0-0 build-essential
-        rm -rf /app/ComfyUI/custom_nodes/ComfyUI-Manager
+        apt-get update && apt-get install -y --no-install-recommends git libgl1 libglib2.0-0 build-essential ffmpeg curl ca-certificates \
+          && rm -rf /var/lib/apt/lists/*
+        # Remove external model-download helpers (source of missing-model links).
+        rm -rf /app/ComfyUI/custom_nodes/ComfyUI-Manager /app/ComfyUI/custom_nodes/comfyui-model-downloader
         if [ ! -d /app/ComfyUI ]; then
           git clone https://github.com/saurabhroys/ComfyUI.git /app/ComfyUI
         fi
-        pip install --no-cache-dir -r /app/ComfyUI/requirements.txt -r /app/ComfyUI/manager_requirements.txt
+        # cu130 is required (see Dockerfile). The base image ships cu13.0 torch,
+        # reinstall explicitly so a stale /opt/comfyui-data venv can't stay on cu126.
+        pip install --no-cache-dir --upgrade pip \
+          && pip install --no-cache-dir torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu130 \
+          && pip install --no-cache-dir -r /app/ComfyUI/requirements.txt
         mkdir -p /app/ComfyUI/user/__manager
         python - <<'EOF'
         import configparser, pathlib
@@ -29,12 +44,14 @@ services:
             c.read(p)
         if "default" not in c:
             c["default"] = {}
-        c["default"]["network_mode"] = "personal_cloud"
         c["default"]["security_level"] = "normal"
         with p.open("w") as f:
             c.write(f)
         EOF
-        exec python main.py --listen 100.87.19.97 --port 8188 --preview-method auto --enable-manager
+        # --disable-manager-ui: no missing-model download links in the browser UI.
+        # Models must already be under /app/ComfyUI/models. --listen is 0.0.0.0
+        # inside the container; Tailscale exposure is via the ports mapping.
+        exec python main.py --listen 0.0.0.0 --port 8188 --preview-method auto --disable-manager-ui --disable-auto-launch
     deploy:
       resources:
         reservations:

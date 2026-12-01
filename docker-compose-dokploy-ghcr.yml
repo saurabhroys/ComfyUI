@@ -1,0 +1,49 @@
+# Dokploy compose for the self-built GHCR image.
+# Uses the prebuilt CUDA 13.0 / cu130 image — no build, no pip install at startup.
+# Tailscale-only: Dokploy + your laptop reach it via 100.87.19.97, nothing public.
+#
+# Deploy in Dokploy (Compose app) using this file, then:
+#   docker pull ghcr.io/saurabhroys/comfyui:latest && docker compose up -d
+# Open http://100.87.19.97:8188 from your tailnet.
+# Existing models under /opt/comfyui-data are preserved via the volume mounts.
+
+services:
+  comfyui:
+    image: ghcr.io/saurabhroys/comfyui:latest
+    container_name: comfyui
+    restart: unless-stopped
+    # Host side only: publish container :8188 on the Tailscale interface.
+    # The container listens on 0.0.0.0 by default (baked into the image CMD).
+    ports:
+      - "100.87.19.97:8188:8188"
+    networks:
+      - dokploy-network
+    volumes:
+      # Same host data dir as the old pytorch-based compose — models, input,
+      # output, user and custom nodes survive the switch. Paths inside the
+      # image are /opt/ComfyUI/*, so map the subfolders, not /app.
+      - /opt/comfyui-data/models:/opt/ComfyUI/models
+      - /opt/comfyui-data/input:/opt/ComfyUI/input
+      - /opt/comfyui-data/output:/opt/ComfyUI/output
+      - /opt/comfyui-data/user:/opt/ComfyUI/user
+      - /opt/comfyui-data/custom_nodes:/opt/ComfyUI/custom_nodes
+    environment:
+      # Local-only: no external model downloads / missing-model links in UI.
+      # Already set in the image; repeated here so Dokploy shows them.
+      - HF_HUB_OFFLINE=1
+      - TRANSFORMERS_OFFLINE=1
+      - HF_HUB_DISABLE_TELEMETRY=1
+      - DO_NOT_TRACK=1
+      # Extra ComfyUI flags, space-separated (e.g. "--lowvram").
+      - COMFYUI_EXTRA_ARGS=${COMFYUI_EXTRA_ARGS:-}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+networks:
+  dokploy-network:
+    external: true
