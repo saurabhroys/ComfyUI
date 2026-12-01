@@ -5,6 +5,11 @@ Stdlib only. Replaces the old Caddy Basic-Auth popup: unauthenticated
 visitors get an HTML login form, a successful login sets an HttpOnly
 cookie, and everything else (including the /ws socket) is proxied to
 ComfyUI only with a valid cookie. Fails closed with no password.
+
+Written to sit in front of a busy GPU box: one keep-alive connection to
+ComfyUI is reused per browser connection, uploads and downloads are
+streamed through in fixed-size buffers, and responses without a length
+are re-framed so the browser can keep its connection open too.
 """
 
 import hashlib
@@ -27,8 +32,20 @@ LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "8188"))
 SESSION_TTL = 7 * 24 * 3600  # 7 days
 COOKIE_NAME = "comfyui_auth"
 
+# Model files move through here, so both directions need a long window:
+# a 7 GB download at 13 MB/s already takes ~9 minutes.
+BACKEND_TIMEOUT = 3600
+IDLE_TIMEOUT = 3600
+STREAM_CHUNK = 256 * 1024
+HTML_MAX = 2 * 1024 * 1024  # only index.html is buffered, for the logout button
+
+
+def log(message):
+    sys.stderr.write(message + "\n")
+
+
 if not AUTH_PASSWORD:
-    print("COMFYUI_AUTH_PASSWORD is empty", file=sys.stderr)
+    log("COMFYUI_AUTH_PASSWORD is empty")
     sys.exit(1)
 
 # Key derived from the password, so sessions survive restarts and
@@ -47,6 +64,34 @@ LOGOUT_BUTTON = (
     b'padding:6px 12px;font:13px/1.4 system-ui,sans-serif;text-decoration:none;opacity:.85">'
     b"Log out</a>"
 )
+
+# One ComfyUI connection per browser connection: the frontend issues
+# hundreds of small API calls and each would otherwise pay a new TCP
+# handshake and backend accept.
+_local = threading.local()
+
+
+def backend_connection():
+    conn = getattr(_local, "conn", None)
+    if conn is not None and conn.sock is not None:
+        # ComfyUI drops idle keep-alive sockets; a readable-but-idle socket
+        # means the peer closed it or left an unexpected byte behind.
+        try:
+            readable, _, _ = select.select([conn.sock], [], [], 0)
+        except OSError:
+            readable = True
+        if not readable:
+            return conn
+        conn.close()
+    conn = _local.conn = http.client.HTTPConnection(BACKEND_HOST, BACKEND_PORT, timeout=BACKEND_TIMEOUT)
+    return conn
+
+
+def drop_backend_connection():
+    conn = getattr(_local, "conn", None)
+    if conn is not None:
+        conn.close()
+        _local.conn = None
 
 
 def make_token():
@@ -131,9 +176,11 @@ def safe_next(value):
 
 class Gateway(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = IDLE_TIMEOUT
+    disable_nagle_algorithm = True  # UI traffic is many small round trips
 
     def log_message(self, fmt, *args):
-        print(f"{self.client_address[0]} {fmt % args}", file=sys.stderr)
+        log(f"{self.client_address[0]} {fmt % args}")
 
     # -- auth ------------------------------------------------------------
     def session_ok(self):
@@ -248,8 +295,11 @@ class Gateway(BaseHTTPRequestHandler):
         headers["X-Forwarded-Host"] = self.headers.get("Host", "")
         return headers
 
+    def is_chunked_request(self):
+        return self.headers.get("Transfer-Encoding", "").lower() == "chunked"
+
     def request_body(self):
-        if self.headers.get("Transfer-Encoding", "").lower() == "chunked":
+        if self.is_chunked_request():
             while True:
                 size = int(self.rfile.readline(65536).split(b";")[0].strip() or b"0", 16)
                 if size == 0:
@@ -258,7 +308,7 @@ class Gateway(BaseHTTPRequestHandler):
                     return
                 remaining = size
                 while remaining:
-                    chunk = self.rfile.read(min(remaining, 65536))
+                    chunk = self.rfile.read(min(remaining, STREAM_CHUNK))
                     if not chunk:
                         return
                     remaining -= len(chunk)
@@ -267,73 +317,120 @@ class Gateway(BaseHTTPRequestHandler):
         else:
             remaining = int(self.headers.get("Content-Length") or 0)
             while remaining:
-                chunk = self.rfile.read(min(remaining, 65536))
+                chunk = self.rfile.read(min(remaining, STREAM_CHUNK))
                 if not chunk:
                     return
                 remaining -= len(chunk)
                 yield chunk
 
-    def proxy_http(self):
-        conn = http.client.HTTPConnection(BACKEND_HOST, BACKEND_PORT, timeout=600)
+    def has_request_body(self):
+        if self.is_chunked_request():
+            return True
         try:
-            conn.putrequest(self.command, self.path, skip_host=True, skip_accept_encoding=True)
-            for key, value in self.forwarded_headers().items():
-                conn.putheader(key, value)
-            if "Content-Length" not in self.headers and \
-                    self.headers.get("Transfer-Encoding", "").lower() == "chunked":
-                conn.putheader("Transfer-Encoding", "chunked")
-            conn.endheaders()
-            if self.headers.get("Transfer-Encoding", "").lower() == "chunked":
-                for chunk in self.request_body():
-                    conn.send(f"{len(chunk):x}\r\n".encode() + chunk + b"\r\n")
-                conn.send(b"0\r\n\r\n")
-            else:
-                for chunk in self.request_body():
-                    conn.send(chunk)
-            resp = conn.getresponse()
-        except (OSError, http.client.HTTPException):
-            self.send_response(502)
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
-        try:
-            self.proxy_response(conn, resp)
-        finally:
-            conn.close()
+            return int(self.headers.get("Content-Length") or 0) > 0
+        except ValueError:
+            return True
 
-    def proxy_response(self, conn, resp):
+    def send_backend_request(self, conn):
+        conn.putrequest(self.command, self.path, skip_host=True, skip_accept_encoding=True)
+        for key, value in self.forwarded_headers().items():
+            conn.putheader(key, value)
+        if self.is_chunked_request():
+            conn.putheader("Transfer-Encoding", "chunked")
+        conn.endheaders()
+        if self.is_chunked_request():
+            for chunk in self.request_body():
+                conn.send(f"{len(chunk):x}\r\n".encode() + chunk + b"\r\n")
+            conn.send(b"0\r\n\r\n")
+        else:
+            for chunk in self.request_body():
+                conn.send(chunk)
+
+    def proxy_http(self):
+        # A reused keep-alive socket can be closed by ComfyUI between our
+        # check and our write; requests without a body are safe to replay.
+        retryable = not self.has_request_body()
+        for attempt in (0, 1):
+            conn = backend_connection()
+            try:
+                self.send_backend_request(conn)
+                resp = conn.getresponse()
+                break
+            except (OSError, http.client.HTTPException):
+                drop_backend_connection()
+                if retryable and attempt == 0:
+                    continue
+                self.send_response(502)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+        try:
+            self.proxy_response(resp)
+        except OSError:
+            # Client went away mid-stream; the response is only partly read,
+            # so the backend connection cannot be reused.
+            drop_backend_connection()
+            self.close_connection = True
+
+    def proxy_response(self, resp):
         content_type = resp.getheader("Content-Type", "")
         headers = [(k, v) for k, v in resp.getheaders() if k.lower() not in HOP_HEADERS]
-        if "text/html" in content_type and resp.status == 200:
-            body = resp.read(2 * 1024 * 1024 + 1)
-            if len(body) <= 2 * 1024 * 1024:
-                body = body.replace(b"</body>", LOGOUT_BUTTON + b"</body>", 1)
-                if LOGOUT_BUTTON not in body:
-                    body += LOGOUT_BUTTON
-                headers = [(k, v) for k, v in headers if k.lower() != "content-length"]
-                headers.append(("Content-Length", str(len(body))))
-                self.send_response_only(resp.status, resp.reason)
-                for k, v in headers:
-                    self.send_header(k, v)
-                self.end_headers()
-                if self.command != "HEAD":
-                    self.wfile.write(body)
-                return
+        body = None
+        prefix = b""
+        if "text/html" in content_type and resp.status == 200 and self.command != "HEAD":
+            prefix = resp.read(HTML_MAX + 1)
+            if len(prefix) <= HTML_MAX:
+                if b"</body>" in prefix:
+                    body = prefix.replace(b"</body>", LOGOUT_BUTTON + b"</body>", 1)
+                else:
+                    body = prefix + LOGOUT_BUTTON
+                prefix = b""
+
+        # Framing: the browser may only keep the connection open if the
+        # response length is unambiguous. http.client already de-chunked the
+        # body, so a chunked backend reply is re-framed here.
+        chunked_reply = False
+        if body is not None:
+            headers = [(k, v) for k, v in headers if k.lower() != "content-length"]
+            headers.append(("Content-Length", str(len(body))))
+        elif resp.status not in (204, 304) and self.command != "HEAD" and \
+                not any(k.lower() == "content-length" for k, _ in headers):
+            if self.request_version == "HTTP/1.1":
+                chunked_reply = True
+                headers.append(("Transfer-Encoding", "chunked"))
+            else:
+                headers.append(("Connection", "close"))
+                self.close_connection = True
+
         self.send_response_only(resp.status, resp.reason)
-        for k, v in headers:
-            self.send_header(k, v)
+        for key, value in headers:
+            self.send_header(key, value)
         self.end_headers()
-        if self.command == "HEAD":
+
+        if body is not None:
+            self.wfile.write(body)
             return
+        if self.command == "HEAD":
+            resp.read()
+            return
+        if prefix:
+            self.write_chunk(prefix, chunked_reply)
         while True:
-            chunk = resp.read(65536)
+            chunk = resp.read(STREAM_CHUNK)
             if not chunk:
                 break
-            self.wfile.write(chunk)
+            self.write_chunk(chunk, chunked_reply)
+        if chunked_reply:
+            self.wfile.write(b"0\r\n\r\n")
+
+    def write_chunk(self, data, chunked_reply):
+        if chunked_reply:
+            data = f"{len(data):x}\r\n".encode() + data + b"\r\n"
+        self.wfile.write(data)
 
     def proxy_websocket(self):
         try:
-            backend = socket.create_connection((BACKEND_HOST, BACKEND_PORT), timeout=30)
+            backend = socket.create_connection((BACKEND_HOST, BACKEND_PORT), timeout=BACKEND_TIMEOUT)
         except OSError:
             self.send_response(502)
             self.send_header("Content-Length", "0")
@@ -370,20 +467,24 @@ class Gateway(BaseHTTPRequestHandler):
 def relay(client, backend):
     sockets = [client, backend]
     while True:
-        readable, _, _ = select.select(sockets, [], [], 3600)
+        readable, _, _ = select.select(sockets, [], [], BACKEND_TIMEOUT)
         if not readable:
             return
         for src in readable:
-            data = src.recv(65536)
+            data = src.recv(STREAM_CHUNK)
             if not data:
                 return
             (backend if src is client else client).sendall(data)
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 128  # default 5 stalls the browser's parallel asset loads
+
+
 def main():
-    server = ThreadingHTTPServer(("0.0.0.0", LISTEN_PORT), Gateway)
-    server.daemon_threads = True
-    print(f"gateway listening on :{LISTEN_PORT}, proxying to {BACKEND_HOST}:{BACKEND_PORT}")
+    server = Server(("0.0.0.0", LISTEN_PORT), Gateway)
+    log(f"gateway listening on :{LISTEN_PORT}, proxying to {BACKEND_HOST}:{BACKEND_PORT}")
     server.serve_forever()
 
 

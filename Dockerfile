@@ -71,5 +71,8 @@ HEALTHCHECK --start-period=120s --interval=30s --timeout=10s --retries=3 \
 # call this backend. Use Manager -> Model Manager to download that same
 # file into /opt/ComfyUI/models on the VPS instead.
 # Downloads only happen when the user clicks (no background fetching).
+# --enable-compress-response-body: gzips JSON/text replies, which is what
+# makes /api/object_info (several MB of node definitions) load fast over
+# Tailscale. The gateway in front re-frames the chunked reply for the browser.
 ENTRYPOINT ["/opt/ComfyUI/docker-entrypoint.sh"]
-CMD ["python", "main.py", "--listen", "0.0.0.0", "--port", "8188", "--enable-manager", "--disable-auto-launch"]
+CMD ["python", "main.py", "--listen", "0.0.0.0", "--port", "8188", "--enable-manager", "--enable-compress-response-body", "--disable-auto-launch"]

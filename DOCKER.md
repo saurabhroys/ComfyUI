@@ -76,6 +76,8 @@ The gateway never takes or stores a hash. That is deliberate: a bcrypt hash cont
 
 It fails closed: with no password the container exits rather than serving the UI, so a mistake locks you out instead of leaving it open. Sessions last 7 days and are invalidated when the password changes. ComfyUI's own port is no longer published — the gateway is the only way in.
 
+The gateway is built for a busy box: it reuses one keep-alive connection to ComfyUI per browser connection, streams uploads and downloads in 256 KB chunks, and gives up slow sockets after an hour. ComfyUI itself starts with `--enable-compress-response-body`, so the multi-megabyte `/api/object_info` payload is gzipped on the wire.
+
 ## What persists (like the desktop install)
 
 | Data | Location |
