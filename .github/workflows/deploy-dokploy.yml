@@ -1,0 +1,35 @@
+name: Deploy (Dokploy)
+
+# Runs after the image is published, so Dokploy pulls the new build.
+# The webhook URL carries a deploy token, so it lives in the DOKPLOY_WEBHOOK_URL
+# secret instead of this file. Set it once with:
+#   gh secret set DOKPLOY_WEBHOOK_URL -b 'https://dash.example.com/api/deploy/compose/<token>'
+on:
+  workflow_run:
+    workflows: ["Docker (GHCR)"]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Skip failed builds, and let a manual run redeploy whatever is published.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build summary
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            echo "Built ${{ github.event.workflow_run.head_sha }} (run ${{ github.event.workflow_run.run_number }})" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 🚀 Trigger Dokploy Production
+        run: |
+          echo "✅ Docker Image safely pushed! Triggering Dokploy..."
+          curl -X POST "${{ secrets.DOKPLOY_WEBHOOK_URL }}" \
+               -H "x-github-event: push" \
+               -H "Content-Type: application/json" \
+               -d '{"ref": "refs/heads/main"}'
