@@ -58,6 +58,11 @@ jobs:
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Cache in GHCR, not in the GitHub Actions cache store: that store is
+          # capped at 10 GB, this image is larger, and exporting to it took ~8
+          # minutes per build. gha stays as a read fallback for older entries.
+          cache-from: |
+            type=registry,ref=ghcr.io/${{ github.repository }}:buildcache
+            type=gha
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache,mode=max
           provenance: false

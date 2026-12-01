@@ -27,12 +27,11 @@ ENV PATH="${VENV}/bin:${PATH}"
 WORKDIR /opt/ComfyUI
 
 # Layer cache: install PyTorch (CUDA) + Python deps before copying the app.
-# Install torch first from the CUDA index, then the rest of requirements.txt.
-# manager_requirements.txt is the comfyui_manager package (in-UI downloads).
+# torch is ~5 GB of CUDA wheels and changes rarely, so it gets its own layer;
+# editing requirements.txt then only rebuilds the layers below it.
 COPY requirements.txt manager_requirements.txt ./
-RUN pip install --upgrade pip \
-    && pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu130 \
-    && pip install -r requirements.txt \
+RUN pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu130
+RUN pip install -r requirements.txt \
     && pip install -r manager_requirements.txt
 
 # Resource monitor for the browser UI (CPU, RAM, GPU, VRAM, GPU temp and disk).
@@ -48,7 +47,9 @@ COPY docker-entrypoint.sh /opt/ComfyUI/docker-entrypoint.sh
 RUN chmod +x /opt/ComfyUI/docker-entrypoint.sh
 
 EXPOSE 8188
-VOLUME ["/opt/ComfyUI/models", "/opt/ComfyUI/input", "/opt/ComfyUI/output", "/opt/ComfyUI/user", "/opt/ComfyUI/custom_nodes", "/opt/venv"]
+# Data dirs only. Declaring /opt/venv as a volume made Docker copy the 7 GB
+# virtualenv into an anonymous volume on first start.
+VOLUME ["/opt/ComfyUI/models", "/opt/ComfyUI/input", "/opt/ComfyUI/output", "/opt/ComfyUI/user", "/opt/ComfyUI/custom_nodes"]
 
 HEALTHCHECK --start-period=120s --interval=30s --timeout=10s --retries=3 \
     CMD curl -sf http://localhost:8188/system_stats || exit 1

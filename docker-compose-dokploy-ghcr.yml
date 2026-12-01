@@ -3,17 +3,18 @@
 # Tailscale-only: Dokploy + your laptop reach it via 100.87.19.97, nothing public.
 #
 # Deploy in Dokploy (Compose app) using this file, then:
-#   docker pull ghcr.io/saurabhroys/comfyui:0.47.0.7-cu130 && docker compose up -d
+#   docker pull ghcr.io/saurabhroys/comfyui:0.47.0 && docker compose up -d
 # Open http://100.87.19.97:8188 from your tailnet.
 # Existing models under /opt/comfyui-data are preserved via the volume mounts.
 
 services:
   comfyui:
-    # Pinned to one build, not latest: every push publishes
-    # <ComfyUI version>.<run number>-cu130 (see .github/workflows/docker-ghcr.yml).
-    # Bump COMFYUI_IMAGE_TAG to the newest tag from the Actions run, or set it to
-    # "latest" in the Dokploy environment to always track the newest build.
-    image: ghcr.io/saurabhroys/comfyui:${COMFYUI_IMAGE_TAG:-0.47.0.7-cu130}
+    # Simple version tag, e.g. 0.47.0. Republished on every push to master, so a
+    # Dokploy redeploy pulls the newest build without editing this file. Bump it
+    # to 0.47.1 when comfyui_version.py changes. The workflow also publishes
+    # latest, <version>.<run number> and <version>.<run number>-cu130 if you ever
+    # need to pin one exact build.
+    image: ghcr.io/saurabhroys/comfyui:0.47.0
     container_name: comfyui
     restart: unless-stopped
     # Host side only: publish container :8188 on the Tailscale interface.
