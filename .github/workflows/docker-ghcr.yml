@@ -26,6 +26,11 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      # GHCR rejects uppercase names; github.repository is saurabhroys/ComfyUI.
+      - name: Image name (lowercase)
+        id: image
+        run: echo "name=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
+
       - name: Log in to GHCR
         uses: docker/login-action@v3
         with:
@@ -62,7 +67,7 @@ jobs:
           # capped at 10 GB, this image is larger, and exporting to it took ~8
           # minutes per build. gha stays as a read fallback for older entries.
           cache-from: |
-            type=registry,ref=ghcr.io/${{ github.repository }}:buildcache
+            type=registry,ref=${{ steps.image.outputs.name }}:buildcache
             type=gha
-          cache-to: type=registry,ref=ghcr.io/${{ github.repository }}:buildcache,mode=max
+          cache-to: type=registry,ref=${{ steps.image.outputs.name }}:buildcache,mode=max
           provenance: false
