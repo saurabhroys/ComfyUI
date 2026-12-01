@@ -63,6 +63,19 @@ docker compose --profile proxy up -d
 
 Then open `https://your-domain.com`. Open firewall ports 80/443 (`sudo ufw allow 80,443/tcp`); you can then close 8188 to the public.
 
+## Password gate (Dokploy compose)
+
+`docker-compose-dokploy-ghcr.yml` does not publish ComfyUI at all. A `gateway` service (Caddy) owns the only published port and asks for a password before proxying anything, including the `/ws` progress socket; ComfyUI stays reachable only inside `dokploy-network`.
+
+Set two values in the Dokploy environment, then redeploy:
+
+- `COMFYUI_AUTH_USER` — optional, defaults to `comfy`
+- `COMFYUI_AUTH_PASSWORD` — required
+
+The gateway hashes the password at startup instead of taking a hash. That is deliberate: a bcrypt hash contains `$`, and variables reaching Compose through Dokploy's `.env` are interpolated, so `$2a$14$…` arrives truncated and every login fails. For the same reason keep `$` out of the password (write `$$` if one is unavoidable).
+
+It fails closed: with no password the container exits rather than serving the UI, so a mistake locks you out instead of leaving it open. The browser asks once per session and reuses the login for the UI and its websocket. ComfyUI's own port is no longer published — the gateway is the only way in.
+
 ## What persists (like the desktop install)
 
 | Data | Location |

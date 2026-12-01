@@ -4,7 +4,8 @@
 #
 # Deploy in Dokploy (Compose app) using this file, then:
 #   docker pull ghcr.io/saurabhroys/comfyui:0.47.0.13 && docker compose up -d
-# Open http://100.87.19.97:8188 from your tailnet.
+# Open http://100.87.19.97:8188 from your tailnet and log in with the
+# COMFYUI_AUTH_USER / COMFYUI_AUTH_PASSWORD you set (see the gateway below).
 # Existing models under /opt/comfyui-data are preserved via the volume mounts.
 
 services:
@@ -19,10 +20,10 @@ services:
     pull_policy: always
     container_name: comfyui
     restart: unless-stopped
-    # Host side only: publish container :8188 on the Tailscale interface.
-    # The container listens on 0.0.0.0 by default (baked into the image CMD).
-    ports:
-      - "100.87.19.97:8188:8188"
+    # Deliberately unpublished: ComfyUI has no login of its own, so the gateway
+    # below is the only way in. This stays reachable inside dokploy-network only.
+    expose:
+      - "8188"
     networks:
       - dokploy-network
     volumes:
@@ -50,6 +51,36 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+
+  # Password gate: the only published port, so nothing reaches ComfyUI without
+  # credentials. Set COMFYUI_AUTH_USER and COMFYUI_AUTH_PASSWORD in the Dokploy
+  # environment. The password is hashed at startup rather than stored as a hash:
+  # a $2a$14$… value arriving through Dokploy's .env gets its $ words
+  # interpolated and truncated by Compose, which silently breaks the login.
+  # A missing or empty password makes this container exit instead of serving
+  # the UI without one.
+  gateway:
+    image: caddy:2-alpine
+    container_name: comfyui-gateway
+    restart: unless-stopped
+    ports:
+      # Host side only: the Tailscale interface, same URL as before.
+      - "100.87.19.97:8188:8188"
+    networks:
+      - dokploy-network
+    volumes:
+      - ./docker/gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+    environment:
+      - AUTH_USER=${COMFYUI_AUTH_USER:-comfy}
+      - AUTH_PASSWORD=${COMFYUI_AUTH_PASSWORD:?set COMFYUI_AUTH_PASSWORD in the Dokploy environment}
+    # $$ so Compose leaves these for the shell; the hash never touches the env.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        [ -n "$$AUTH_PASSWORD" ] || { echo "COMFYUI_AUTH_PASSWORD is empty" >&2; exit 1; }
+        export AUTH_HASH="$$(caddy hash-password --plaintext "$$AUTH_PASSWORD")"
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
 
 networks:
   dokploy-network:
