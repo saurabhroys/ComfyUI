@@ -1,0 +1,49 @@
+services:
+  comfyui:
+    image: pytorch/pytorch:2.7.0-cuda12.6-cudnn9-runtime
+    container_name: comfyui
+    working_dir: /app/ComfyUI
+    ports:
+      - "100.87.19.97:8188:8188"
+    networks:
+      - dokploy-network
+    volumes:
+      - /opt/comfyui-data:/app
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        apt-get update && apt-get install -y git libgl1 libglib2.0-0 build-essential
+        rm -rf /app/ComfyUI/custom_nodes/ComfyUI-Manager
+        if [ ! -d /app/ComfyUI ]; then
+          git clone https://github.com/saurabhroys/ComfyUI.git /app/ComfyUI
+        fi
+        pip install --no-cache-dir -r /app/ComfyUI/requirements.txt -r /app/ComfyUI/manager_requirements.txt
+        mkdir -p /app/ComfyUI/user/__manager
+        python - <<'EOF'
+        import configparser, pathlib
+        p = pathlib.Path("/app/ComfyUI/user/__manager/config.ini")
+        c = configparser.ConfigParser()
+        if p.exists():
+            c.read(p)
+        if "default" not in c:
+            c["default"] = {}
+        c["default"]["network_mode"] = "personal_cloud"
+        c["default"]["security_level"] = "normal"
+        with p.open("w") as f:
+            c.write(f)
+        EOF
+        exec python main.py --listen 100.87.19.97 --port 8188 --preview-method auto --enable-manager
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+networks:
+  dokploy-network:
+    external: true

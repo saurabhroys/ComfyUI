@@ -9,13 +9,17 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    VENV=/opt/venv
+    VENV=/opt/venv \
+    HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1 \
+    HF_HUB_DISABLE_TELEMETRY=1 \
+    DO_NOT_TRACK=1
 
 # Python 3.12 (Ubuntu 24.04 default) + system libs ComfyUI / OpenCV need at runtime.
 # Docs: 3.12 and 3.13 both work; 3.12 avoids a deadsnakes PPA on this base.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 python3-venv python3-pip \
-    build-essential git curl ca-certificates \
+    build-essential git curl ca-certificates ffmpeg \
     libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -m venv ${VENV}
@@ -34,7 +38,16 @@ RUN pip install --upgrade pip \
 # App code. Runtime dirs (models, input, output, user) are volumes on the VPS.
 COPY . .
 
-EXPOSE 8188
-VOLUME ["/opt/ComfyUI/models", "/opt/ComfyUI/input", "/opt/ComfyUI/output", "/opt/ComfyUI/user"]
+COPY docker-entrypoint.sh /opt/ComfyUI/docker-entrypoint.sh
+RUN chmod +x /opt/ComfyUI/docker-entrypoint.sh
 
-CMD ["python", "main.py", "--listen", "0.0.0.0", "--port", "8188", "--enable-manager"]
+EXPOSE 8188
+VOLUME ["/opt/ComfyUI/models", "/opt/ComfyUI/input", "/opt/ComfyUI/output", "/opt/ComfyUI/user", "/opt/ComfyUI/custom_nodes", "/opt/venv"]
+
+HEALTHCHECK --start-period=120s --interval=30s --timeout=10s --retries=3 \
+    CMD curl -sf http://localhost:8188/system_stats || exit 1
+
+# Offline / local-only: no Manager UI, no external model download links in the UI.
+# Models must already exist under /opt/ComfyUI/models — missing models fail fast.
+ENTRYPOINT ["/opt/ComfyUI/docker-entrypoint.sh"]
+CMD ["python", "main.py", "--listen", "0.0.0.0", "--port", "8188", "--disable-manager-ui", "--disable-auto-launch"]

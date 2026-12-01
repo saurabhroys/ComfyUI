@@ -14,6 +14,19 @@ services:
       - ./input:/opt/ComfyUI/input
       - ./output:/opt/ComfyUI/output
       - ./user:/opt/ComfyUI/user
+      - ./custom_nodes:/opt/ComfyUI/custom_nodes
+      - venv:/opt/venv
+    environment:
+      # Local-only: no external model downloads / no external links in UI.
+      # If a workflow needs a model that isn't on disk, it errors — copy
+      # the model into ./models/... manually. See DOCKER.md.
+      - HF_HUB_OFFLINE=1
+      - TRANSFORMERS_OFFLINE=1
+      - HF_HUB_DISABLE_TELEMETRY=1
+      - DO_NOT_TRACK=1
+      # Extra ComfyUI flags as in .env (see .env.example / DOCKER.md),
+      # space-separated (e.g. "--lowvram").
+      - COMFYUI_EXTRA_ARGS=${COMFYUI_EXTRA_ARGS:-}
     deploy:
       resources:
         reservations:
@@ -21,6 +34,38 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+
+  # Optional HTTPS reverse proxy (Caddy). Provides TLS (browser secure-context
+  # features), Basic Auth, and no upload-size limit so large model uploads
+  # work from the browser. Use with a profile so direct :8188 access stays
+  # available:
+  #   docker compose --profile proxy up -d
+  # Set COMFYUI_DOMAIN (and optionally COMFYUI_BASICAUTH_USER/
+  # COMFYUI_BASICAUTH_HASH) in .env — see .env.example.
+  caddy:
+    image: caddy:2-alpine
+    container_name: comfyui-caddy
+    restart: unless-stopped
+    profiles: ["proxy"]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
     environment:
-      - HF_HUB_DISABLE_TELEMETRY=1
-      - DO_NOT_TRACK=1
+      - COMFYUI_DOMAIN=${COMFYUI_DOMAIN:-localhost}
+      - COMFYUI_BASICAUTH_USER=${COMFYUI_BASICAUTH_USER:-}
+      - COMFYUI_BASICAUTH_HASH=${COMFYUI_BASICAUTH_HASH:-}
+    depends_on:
+      comfyui:
+        condition: service_healthy
+
+volumes:
+  # Persists pip packages installed via Manager, like the desktop venv.
+  # Wipe on major image updates: docker volume rm comfyui_venv (then up again).
+  venv:
+  caddy_data:
+  caddy_config:

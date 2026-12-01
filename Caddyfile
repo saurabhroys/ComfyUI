@@ -1,0 +1,24 @@
+# ComfyUI browser access via Caddy.
+# Set COMFYUI_DOMAIN in .env (e.g. comfy.example.com) for automatic
+# Let's Encrypt HTTPS. For localhost or a bare IP, uncomment "tls internal".
+
+{$COMFYUI_DOMAIN:localhost} {
+	# tls internal
+
+	reverse_proxy comfyui:8188
+
+	encode gzip
+
+	# Optional Basic Auth (recommended on a public VPS).
+	# Generate a hash with: docker run --rm caddy caddy hash-password --plaintext 'your-password'
+	# Then set COMFYUI_BASICAUTH_USER / COMFYUI_BASICAUTH_HASH in .env and
+	# uncomment the block below.
+	# basicauth {
+	# 	{$COMFYUI_BASICAUTH_USER} {$COMFYUI_BASICAUTH_HASH}
+	# }
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+	}
+}

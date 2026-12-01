@@ -17,3 +17,7 @@ venv
 .idea
 Dockerfile
 docker-compose.yml
+Caddyfile
+DOCKER.md
+.env.example
+.env
