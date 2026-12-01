@@ -43,7 +43,17 @@ services:
       - HF_HUB_DISABLE_TELEMETRY=1
       - DO_NOT_TRACK=1
       # Extra ComfyUI flags, space-separated (e.g. "--lowvram").
-      - COMFYUI_EXTRA_ARGS=${COMFYUI_EXTRA_ARGS:-}
+      # --vram-headroom 1: keep 1 GB of the 3090 Ti's 24 GB free for the CUDA
+      #   context and cuBLAS/cuDNN workspaces. DynamicVRAM is the default on
+      #   NVIDIA here, so this is its knob; --reserve-vram 1 is the equivalent
+      #   floor when DynamicVRAM is disabled.
+      # --disable-fast-disk: comfy/storage.py enables the file-backed path when
+      #   the models folder is NVMe, which re-reads each module from the model
+      #   file every step a model doesn't fully fit. With 96 GB of RAM the
+      #   weights stay pinned in host memory and copy with async offload.
+      # Setting this variable in the Dokploy environment replaces the default
+      # entirely, so repeat both flags there when adding your own.
+      - COMFYUI_EXTRA_ARGS=${COMFYUI_EXTRA_ARGS:---vram-headroom 1 --disable-fast-disk}
     deploy:
       resources:
         reservations:

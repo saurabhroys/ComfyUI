@@ -95,7 +95,16 @@ docker compose up -d
 
 ## Extra flags
 
-`COMFYUI_EXTRA_ARGS` in `.env` (space-separated), e.g. `--lowvram --disable-auto-launch`.
+`COMFYUI_EXTRA_ARGS` in `.env` (space-separated), e.g. `--lowvram --disable-auto-launch`. The Dokploy compose defaults it to `--vram-headroom 1 --disable-fast-disk`; setting the variable in the Dokploy environment replaces that default, so repeat both flags when adding your own.
+
+### 24 GB cards (3090 Ti)
+
+A model that does not fit next to the activations cannot stay resident, so DynamicVRAM streams modules in as the sampler walks the network: that is the per-step weight reload, and it repeats `prepared for dynamic VRAM loading` during sampling when you run with `--verbose debug`. The defaults cover what can be set outside a workflow:
+
+- `--vram-headroom 1` keeps 1 GB free for the CUDA context and cuBLAS/cuDNN workspaces, where OOM sits at the VRAM edge. Use `--reserve-vram 1` instead if DynamicVRAM is off (`--disable-dynamic-vram`).
+- `--disable-fast-disk` keeps offloaded weights pinned in host RAM. `comfy/storage.py` picks the file-backed path when the models folder is an NVMe disk, which re-reads each module from the model file on every step; on this box's 96 GB of RAM, pinned weights plus async offload are the faster source. The startup log prints the choice as `Model storage policy: fast_disk=...`.
+
+If one model still reloads every step, it does not fit: use its fp8 checkpoint, or start ComfyUI with `--fp8_e4m3fn-unet` to store diffusion weights in fp8 (about half the DiT footprint, small quality cost, per-module cast on Ampere). Lower resolution, shorter clips, and fewer frames reduce the activation side of the same budget.
 
 ## Verify GPU
 
