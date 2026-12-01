@@ -40,6 +40,15 @@ RUN pip install -r requirements.txt \
 RUN git clone --depth 1 https://github.com/crystian/ComfyUI-Crystools.git /opt/ComfyUI/preinstalled_nodes/ComfyUI-Crystools \
     && pip install --no-cache-dir -r /opt/ComfyUI/preinstalled_nodes/ComfyUI-Crystools/requirements.txt
 
+# In-browser model downloads: adds "To models/" to ComfyUI's own missing-models
+# panel plus a sidebar with pause/resume/cancel, streaming into models/ on the
+# server instead of handing the URL to the browser. No Python dependencies.
+RUN git clone --depth 1 https://github.com/XmYx/comfyui-model-downloader.git /opt/ComfyUI/preinstalled_nodes/comfyui-model-downloader
+
+# Rewrites the stock missing-models Download click into one of those jobs, so
+# the panel's own button downloads on the server with progress in the page.
+COPY docker/download-on-click /opt/ComfyUI/preinstalled_nodes/comfyui-download-on-click
+
 # App code. Runtime dirs (models, input, output, user) are volumes on the VPS.
 COPY . .
 
