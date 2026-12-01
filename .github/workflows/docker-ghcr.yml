@@ -14,7 +14,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # write: the tag bump below commits the compose file.
+  contents: write
   packages: write
 
 jobs:
@@ -77,3 +78,24 @@ jobs:
             type=gha
           cache-to: type=registry,ref=${{ steps.image.outputs.name }}:buildcache,mode=max
           provenance: false
+
+      # Dokploy (and Docker) skip the pull when the tag is already in the local
+      # store, so latest and moving tags keep running the old image. Point the
+      # compose file at this build instead: <version>.<run number> is a tag that
+      # has never been pulled. [skip ci] keeps the bump from starting a build;
+      # the deploy workflow runs off this workflow completing.
+      - name: Point compose at this build
+        if: github.ref == 'refs/heads/master'
+        env:
+          TAG: ${{ steps.version.outputs.value }}.${{ github.run_number }}
+        run: |
+          sed -i -E "s#(ghcr\.io/[a-z0-9-]+/comfyui:)[^[:space:]\"]+#\1${TAG}#" docker-compose-dokploy-ghcr.yml
+          if git diff --quiet; then
+            echo "compose already names ${TAG}"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Deploy ComfyUI ${TAG} [skip ci]"
+          # A push during the build can move master; rebase and try once more.
+          git push || { git pull --rebase --autostash; git push; }

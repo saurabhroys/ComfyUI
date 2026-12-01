@@ -1,6 +1,8 @@
 # ComfyUI in Docker (GHCR)
 
-Self-built NVIDIA CUDA image, published to `ghcr.io/saurabhroys/comfyui:latest` by the `Docker (GHCR)` workflow on every push to `master`.
+Self-built NVIDIA CUDA image, published by the `Docker (GHCR)` workflow to `ghcr.io/saurabhroys/comfyui` on every push to `master` as `latest`, `<version>.<run number>` (e.g. `0.47.0.12`) and `<version>.<run number>-cu130`.
+
+The compose file names one exact `<version>.<run number>` build, and the workflow rewrites that line and commits it after each successful build. Dokploy and Docker skip pulling when a tag is already in the local store, so a moving tag would keep running the old image; a tag that has never been pulled always does.
 
 ## Requirements
 
@@ -18,7 +20,7 @@ Open `http://<vps-ip>:8188` in your browser. Canvas, live previews, file browser
 
 ## In-UI model downloads (use Manager, not the template panel)
 
-The image runs with `--enable-manager`, so **Manager → Model Manager** (left sidebar) downloads via the backend (`/manager/*` API) with progress in-page into `/opt/ComfyUI/models` on the VPS — no new window. Clicking the template "Workflow Overview → Missing Models → Download" button does **not** do this: that button is frontend code (comfyui_frontend, separate repo) and always opens a direct huggingface.co link in a new tab, which saves to your laptop's Downloads folder (your second screenshot). Cancel that and use Model Manager for the same filename instead. Downloads only happen when you click, never in the background.
+The image runs with `--enable-manager`, so **Manager → Model Manager** (left sidebar) downloads via the backend (`/manager/*` API) with progress in-page into `/opt/ComfyUI/models` on the VPS — no new window. The missing-models panel's own **Download** button is handled by the extension described below. Downloads only happen when you click, never in the background.
 
 ## In-browser model downloads (missing models)
 
