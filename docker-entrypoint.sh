@@ -25,6 +25,15 @@ allow_pip_install = True
 EOF
 fi
 
+# Resource monitor (ComfyUI-Crystools): shows CPU, RAM, GPU, VRAM, GPU model,
+# GPU temperature and disk usage in the browser menu bar. custom_nodes is a bind
+# mount on the VPS, so the copy baked into the image is hidden there — seed it
+# on first boot. Delete the folder to let a newer image replace it.
+monitor_node=/opt/ComfyUI/custom_nodes/ComfyUI-Crystools
+if [ ! -d "$monitor_node" ] && [ -d /opt/ComfyUI/preinstalled_nodes/ComfyUI-Crystools ]; then
+  cp -r /opt/ComfyUI/preinstalled_nodes/ComfyUI-Crystools "$monitor_node"
+fi
+
 # Extra ComfyUI flags from the environment, space-separated
 # (e.g. COMFYUI_EXTRA_ARGS="--lowvram --disable-auto-launch").
 if [ -n "$COMFYUI_EXTRA_ARGS" ]; then

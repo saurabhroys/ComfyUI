@@ -35,6 +35,12 @@ RUN pip install --upgrade pip \
     && pip install -r requirements.txt \
     && pip install -r manager_requirements.txt
 
+# Resource monitor for the browser UI (CPU, RAM, GPU, VRAM, GPU temp and disk).
+# Staged outside custom_nodes because that directory is a bind mount on the VPS
+# and would hide anything baked into it; the entrypoint copies it in.
+RUN git clone --depth 1 https://github.com/crystian/ComfyUI-Crystools.git /opt/ComfyUI/preinstalled_nodes/ComfyUI-Crystools \
+    && pip install --no-cache-dir -r /opt/ComfyUI/preinstalled_nodes/ComfyUI-Crystools/requirements.txt
+
 # App code. Runtime dirs (models, input, output, user) are volumes on the VPS.
 COPY . .
 

@@ -20,6 +20,10 @@ Open `http://<vps-ip>:8188` in your browser. Canvas, live previews, file browser
 
 The image runs with `--enable-manager`, so **Manager → Model Manager** (left sidebar) downloads via the backend (`/manager/*` API) with progress in-page into `/opt/ComfyUI/models` on the VPS — no new window. Clicking the template "Workflow Overview → Missing Models → Download" button does **not** do this: that button is frontend code (comfyui_frontend, separate repo) and always opens a direct huggingface.co link in a new tab, which saves to your laptop's Downloads folder (your second screenshot). Cancel that and use Model Manager for the same filename instead. Downloads only happen when you click, never in the background.
 
+## Server stats in the browser
+
+The image bundles `ComfyUI-Crystools`, whose resource monitor shows CPU, RAM, GPU utilisation, VRAM, GPU model, GPU temperature and disk usage in the ComfyUI menu bar. The entrypoint copies it into `custom_nodes` on first boot (baked copies would be hidden by that bind mount). Adjust refresh rate and which resources are shown in Settings → Crystools; set the refresh rate to `0` to disable it. To update it, delete `custom_nodes/ComfyUI-Crystools` on the host and restart on a newer image.
+
 ## Manager advanced options
 
 Manager runs because the image CMD includes `--enable-manager`. On first boot the entrypoint writes `user/__manager/config.ini` once:
