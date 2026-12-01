@@ -20,6 +20,21 @@ Open `http://<vps-ip>:8188` in your browser. Canvas, live previews, file browser
 
 The image runs with `--enable-manager`, so **Manager → Model Manager** (left sidebar) downloads via the backend (`/manager/*` API) with progress in-page into `/opt/ComfyUI/models` on the VPS — no new window. Clicking the template "Workflow Overview → Missing Models → Download" button does **not** do this: that button is frontend code (comfyui_frontend, separate repo) and always opens a direct huggingface.co link in a new tab, which saves to your laptop's Downloads folder (your second screenshot). Cancel that and use Model Manager for the same filename instead. Downloads only happen when you click, never in the background.
 
+## Manager advanced options
+
+Manager runs because the image CMD includes `--enable-manager`. On first boot the entrypoint writes `user/__manager/config.ini` once:
+
+```ini
+[default]
+security_level = normal
+allow_git_url_install = True
+allow_pip_install = True
+```
+
+That makes the advanced options usable from the browser: install / update / uninstall of custom nodes, model downloads, and git-url and pip installs. Edit or delete the file to change it — it lives in the `user` volume, so it survives image updates.
+
+`allow_git_url_install` and `allow_pip_install` let anyone with browser access run code in the container (these installs are separate from `security_level`, which only governs registry installs and model downloads). Keep them `False` unless you trust everyone who can reach the port. Manager also refuses those two installs when ComfyUI listens on a non-loopback address, which this image does (`--listen 0.0.0.0`), so they may still be rejected — that gate is inside the Manager package, not this repo.
+
 ## HTTPS + password (recommended for internet access)
 
 Plain HTTP lacks the browser "secure context", which disables a few UI features (e.g. some file pickers / clipboard). The bundled Caddy proxy fixes that and adds password protection:

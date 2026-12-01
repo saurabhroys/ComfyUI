@@ -2,7 +2,9 @@ name: Docker (GHCR)
 
 # Build the CUDA image and publish to ghcr.io/<owner>/<repo>.
 # Tags: latest (default branch), the ComfyUI version from comfyui_version.py,
-# that version with a -cu130 suffix for pinning, git tags, and the short sha.
+# that version with a -cu130 suffix, a per-build bumped tag
+# (<version>-cu130-b<run number>) that changes on every build, git tags, and
+# the short sha. Use the -b tag to deploy a specific build.
 # Uses $GITHUB_TOKEN (packages:write) — no extra secrets needed.
 
 on:
@@ -44,6 +46,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=${{ steps.version.outputs.value }}
             type=raw,value=${{ steps.version.outputs.value }}-cu130
+            type=raw,value=${{ steps.version.outputs.value }}-cu130-b${{ github.run_number }}
             type=ref,event=tag
             type=sha,format=short
 
