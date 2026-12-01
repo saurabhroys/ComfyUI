@@ -17,11 +17,8 @@ services:
       - ./custom_nodes:/opt/ComfyUI/custom_nodes
       - venv:/opt/venv
     environment:
-      # Local-only: no external model downloads / no external links in UI.
-      # If a workflow needs a model that isn't on disk, it errors — copy
-      # the model into ./models/... manually. See DOCKER.md.
-      - HF_HUB_OFFLINE=1
-      - TRANSFORMERS_OFFLINE=1
+      # In-UI downloads via Manager (/manager/* API with progress) — no
+      # new-window external links. Downloads only on user click. See DOCKER.md.
       - HF_HUB_DISABLE_TELEMETRY=1
       - DO_NOT_TRACK=1
       # Extra ComfyUI flags as in .env (see .env.example / DOCKER.md),

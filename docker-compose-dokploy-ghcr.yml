@@ -19,19 +19,19 @@ services:
     networks:
       - dokploy-network
     volumes:
-      # Same host data dir as the old pytorch-based compose — models, input,
-      # output, user and custom nodes survive the switch. Paths inside the
-      # image are /opt/ComfyUI/*, so map the subfolders, not /app.
-      - /opt/comfyui-data/models:/opt/ComfyUI/models
-      - /opt/comfyui-data/input:/opt/ComfyUI/input
-      - /opt/comfyui-data/output:/opt/ComfyUI/output
-      - /opt/comfyui-data/user:/opt/ComfyUI/user
-      - /opt/comfyui-data/custom_nodes:/opt/ComfyUI/custom_nodes
+      # Old compose mounted /opt/comfyui-data:/app with ComfyUI at
+      # /app/ComfyUI, so models live at /opt/comfyui-data/ComfyUI/models
+      # on the host. The GHCR image runs from /opt/ComfyUI (see Dockerfile),
+      # so map those exact subfolders — this preserves all existing data.
+      - /opt/comfyui-data/ComfyUI/models:/opt/ComfyUI/models
+      - /opt/comfyui-data/ComfyUI/input:/opt/ComfyUI/input
+      - /opt/comfyui-data/ComfyUI/output:/opt/ComfyUI/output
+      - /opt/comfyui-data/ComfyUI/user:/opt/ComfyUI/user
+      - /opt/comfyui-data/ComfyUI/custom_nodes:/opt/ComfyUI/custom_nodes
+      - /opt/comfyui-data/ComfyUI/temp:/opt/ComfyUI/temp
     environment:
-      # Local-only: no external model downloads / missing-model links in UI.
-      # Already set in the image; repeated here so Dokploy shows them.
-      - HF_HUB_OFFLINE=1
-      - TRANSFORMERS_OFFLINE=1
+      # In-UI downloads: Manager is enabled in the image CMD (--enable-manager).
+      # Keep HF offline OFF so the backend can fetch on user click.
       - HF_HUB_DISABLE_TELEMETRY=1
       - DO_NOT_TRACK=1
       # Extra ComfyUI flags, space-separated (e.g. "--lowvram").

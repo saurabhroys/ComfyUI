@@ -10,8 +10,6 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     VENV=/opt/venv \
-    HF_HUB_OFFLINE=1 \
-    TRANSFORMERS_OFFLINE=1 \
     HF_HUB_DISABLE_TELEMETRY=1 \
     DO_NOT_TRACK=1
 
@@ -30,10 +28,12 @@ WORKDIR /opt/ComfyUI
 
 # Layer cache: install PyTorch (CUDA) + Python deps before copying the app.
 # Install torch first from the CUDA index, then the rest of requirements.txt.
-COPY requirements.txt ./
+# manager_requirements.txt is the comfyui_manager package (in-UI downloads).
+COPY requirements.txt manager_requirements.txt ./
 RUN pip install --upgrade pip \
     && pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu130 \
-    && pip install -r requirements.txt
+    && pip install -r requirements.txt \
+    && pip install -r manager_requirements.txt
 
 # App code. Runtime dirs (models, input, output, user) are volumes on the VPS.
 COPY . .
@@ -47,7 +47,9 @@ VOLUME ["/opt/ComfyUI/models", "/opt/ComfyUI/input", "/opt/ComfyUI/output", "/op
 HEALTHCHECK --start-period=120s --interval=30s --timeout=10s --retries=3 \
     CMD curl -sf http://localhost:8188/system_stats || exit 1
 
-# Offline / local-only: no Manager UI, no external model download links in the UI.
-# Models must already exist under /opt/ComfyUI/models — missing models fail fast.
+# In-UI downloads via ComfyUI-Manager: clicking a model in the browser
+# downloads it through the backend (/manager/* API) with progress in-page —
+# no new-window external links. Downloads only happen when the user clicks
+# Download in the UI (no background fetching).
 ENTRYPOINT ["/opt/ComfyUI/docker-entrypoint.sh"]
-CMD ["python", "main.py", "--listen", "0.0.0.0", "--port", "8188", "--disable-manager-ui", "--disable-auto-launch"]
+CMD ["python", "main.py", "--listen", "0.0.0.0", "--port", "8188", "--enable-manager", "--disable-auto-launch"]

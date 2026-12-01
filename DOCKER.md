@@ -16,9 +16,9 @@ docker compose up -d
 
 Open `http://<vps-ip>:8188` in your browser. Canvas, live previews, file browser, uploads, and ffmpeg-backed video nodes work from the browser.
 
-## Local-only models (no external download links)
+## In-UI model downloads (no new window)
 
-Manager UI and auto-download are disabled (`--disable-manager-ui`, `HF_HUB_OFFLINE=1`). The UI shows no external links when a model is missing — the run simply errors. To use a model, copy it into the matching folder first, e.g. `./models/checkpoints/foo.safetensors`, and it appears in the dropdown automatically. Nothing is fetched from HuggingFace / CivitAI / the internet at runtime.
+The image runs with `--enable-manager`. Clicking **Download** in the browser calls the backend (`/manager/*` API) with progress in-page — the browser never opens a new external window. Downloads only happen when you click, never in the background. To use a model immediately, you can also copy it into the matching folder, e.g. `./models/checkpoints/foo.safetensors`, and it appears in the dropdown automatically.
 
 ## HTTPS + password (recommended for internet access)
 
