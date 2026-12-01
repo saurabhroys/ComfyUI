@@ -3,7 +3,7 @@
 # Tailscale-only: Dokploy + your laptop reach it via 100.87.19.97, nothing public.
 #
 # Deploy in Dokploy (Compose app) using this file, then:
-#   docker pull ghcr.io/saurabhroys/comfyui:0.47.0.13 && docker compose up -d
+#   docker pull ghcr.io/saurabhroys/comfyui:0.47.0.14 && docker compose up -d
 # Open http://100.87.19.97:8188 from your tailnet and log in with the
 # COMFYUI_AUTH_USER / COMFYUI_AUTH_PASSWORD you set (see the gateway below).
 # Existing models under /opt/comfyui-data are preserved via the volume mounts.
@@ -16,7 +16,7 @@ services:
     # skip pulling when the tag is already present locally, which is why latest
     # or a moving 0.47.0 tag silently keeps running the old image. Do not point
     # this at latest; let the workflow keep it updated, or pin a build by hand.
-    image: ghcr.io/saurabhroys/comfyui:0.47.0.13
+    image: ghcr.io/saurabhroys/comfyui:0.47.0.14
     pull_policy: always
     container_name: comfyui
     restart: unless-stopped
