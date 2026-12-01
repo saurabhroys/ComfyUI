@@ -1,0 +1,26 @@
+# Ubuntu VPS (NVIDIA GPU): drop this file on the VPS and run:
+#   docker compose pull && docker compose up -d
+# Requires: docker + NVIDIA Container Toolkit installed on the VPS (see usage notes in README).
+
+services:
+  comfyui:
+    image: ghcr.io/saurabhroys/comfyui:latest
+    container_name: comfyui
+    restart: unless-stopped
+    ports:
+      - "8188:8188"
+    volumes:
+      - ./models:/opt/ComfyUI/models
+      - ./input:/opt/ComfyUI/input
+      - ./output:/opt/ComfyUI/output
+      - ./user:/opt/ComfyUI/user
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    environment:
+      - HF_HUB_DISABLE_TELEMETRY=1
+      - DO_NOT_TRACK=1
