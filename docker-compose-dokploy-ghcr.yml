@@ -52,15 +52,15 @@ services:
               count: all
               capabilities: [gpu]
 
-  # Password gate: the only published port, so nothing reaches ComfyUI without
-  # credentials. Set COMFYUI_AUTH_USER and COMFYUI_AUTH_PASSWORD in the Dokploy
-  # environment. The password is hashed at startup rather than stored as a hash:
-  # a $2a$14$… value arriving through Dokploy's .env gets its $ words
-  # interpolated and truncated by Compose, which silently breaks the login.
-  # A missing or empty password makes this container exit instead of serving
-  # the UI without one.
+  # Login page gate: the only published port, so nothing reaches ComfyUI
+  # without signing in. Visitors get an HTML form at /login; a successful
+  # login sets an HttpOnly cookie and everything else is proxied. Set
+  # COMFYUI_AUTH_USER and COMFYUI_AUTH_PASSWORD in the Dokploy environment.
+  # Plain text is fine here — unlike a $2a$14$… hash, which Compose would
+  # interpolate and truncate arriving through Dokploy's .env. A missing or
+  # empty password makes this container exit instead of serving the UI open.
   gateway:
-    image: caddy:2-alpine
+    image: python:3-alpine
     container_name: comfyui-gateway
     restart: unless-stopped
     ports:
@@ -69,18 +69,13 @@ services:
     networks:
       - dokploy-network
     volumes:
-      - ./docker/gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./docker/gateway/gateway.py:/app/gateway.py:ro
     environment:
       - AUTH_USER=${COMFYUI_AUTH_USER:-comfy}
       - AUTH_PASSWORD=${COMFYUI_AUTH_PASSWORD:?set COMFYUI_AUTH_PASSWORD in the Dokploy environment}
-    # $$ so Compose leaves these for the shell; the hash never touches the env.
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        [ -n "$$AUTH_PASSWORD" ] || { echo "COMFYUI_AUTH_PASSWORD is empty" >&2; exit 1; }
-        export AUTH_HASH="$$(caddy hash-password --plaintext "$$AUTH_PASSWORD")"
-        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+      - BACKEND_HOST=comfyui
+      - BACKEND_PORT=8188
+    command: python3 /app/gateway.py
 
 networks:
   dokploy-network:

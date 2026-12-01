@@ -65,16 +65,16 @@ Then open `https://your-domain.com`. Open firewall ports 80/443 (`sudo ufw allow
 
 ## Password gate (Dokploy compose)
 
-`docker-compose-dokploy-ghcr.yml` does not publish ComfyUI at all. A `gateway` service (Caddy) owns the only published port and asks for a password before proxying anything, including the `/ws` progress socket; ComfyUI stays reachable only inside `dokploy-network`.
+`docker-compose-dokploy-ghcr.yml` does not publish ComfyUI at all. A `gateway` service (a small stdlib-only Python proxy with a login page) owns the only published port; ComfyUI stays reachable only inside `dokploy-network`. Opening the URL shows a sign-in form — after login an HttpOnly cookie covers the UI, uploads and the `/ws` progress socket, and a **Log out** button appears in the corner of the UI (or visit `/logout`).
 
 Set two values in the Dokploy environment, then redeploy:
 
 - `COMFYUI_AUTH_USER` — optional, defaults to `comfy`
-- `COMFYUI_AUTH_PASSWORD` — required
+- `COMFYUI_AUTH_PASSWORD` — required, plain text
 
-The gateway hashes the password at startup instead of taking a hash. That is deliberate: a bcrypt hash contains `$`, and variables reaching Compose through Dokploy's `.env` are interpolated, so `$2a$14$…` arrives truncated and every login fails. For the same reason keep `$` out of the password (write `$$` if one is unavoidable).
+The gateway never takes or stores a hash. That is deliberate: a bcrypt hash contains `$`, and variables reaching Compose through Dokploy's `.env` are interpolated, so `$2a$14$…` arrives truncated and every login fails. For the same reason keep `$` out of the password (write `$$` if one is unavoidable).
 
-It fails closed: with no password the container exits rather than serving the UI, so a mistake locks you out instead of leaving it open. The browser asks once per session and reuses the login for the UI and its websocket. ComfyUI's own port is no longer published — the gateway is the only way in.
+It fails closed: with no password the container exits rather than serving the UI, so a mistake locks you out instead of leaving it open. Sessions last 7 days and are invalidated when the password changes. ComfyUI's own port is no longer published — the gateway is the only way in.
 
 ## What persists (like the desktop install)
 
