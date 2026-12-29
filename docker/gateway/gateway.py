@@ -437,9 +437,11 @@ class Gateway(BaseHTTPRequestHandler):
             self.end_headers()
             return
         try:
-            lines = [f"{self.command} {self.path} HTTP/1.1",
-                     f"Host: {BACKEND_HOST}:{BACKEND_PORT}"]
+            lines = [f"{self.command} {self.path} HTTP/1.1"]
             for key, value in self.forwarded_headers().items():
+                lower = key.lower()
+                if lower == "upgrade" or lower.startswith("sec-websocket-"):
+                    continue
                 lines.append(f"{key}: {value}")
             for key in ("Connection", "Upgrade", "Sec-WebSocket-Key",
                         "Sec-WebSocket-Version", "Sec-WebSocket-Protocol",
