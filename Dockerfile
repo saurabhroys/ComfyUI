@@ -54,6 +54,7 @@ COPY . .
 
 COPY docker-entrypoint.sh /opt/ComfyUI/docker-entrypoint.sh
 RUN chmod +x /opt/ComfyUI/docker-entrypoint.sh
+RUN python -m pip install accelerate
 
 EXPOSE 8188
 # Data dirs only. Declaring /opt/venv as a volume made Docker copy the 7 GB
