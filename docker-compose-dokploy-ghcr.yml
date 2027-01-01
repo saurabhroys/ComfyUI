@@ -34,6 +34,7 @@ services:
       - /opt/comfyui-data/ComfyUI/models:/opt/ComfyUI/models
       - /opt/comfyui-data/ComfyUI/input:/opt/ComfyUI/input
       - /opt/comfyui-data/ComfyUI/output:/opt/ComfyUI/output
+      - /opt/comfyui-data/ComfyUI/previews:/opt/ComfyUI/previews
       - /opt/comfyui-data/ComfyUI/user:/opt/ComfyUI/user
       - /opt/comfyui-data/ComfyUI/custom_nodes:/opt/ComfyUI/custom_nodes
       - /opt/comfyui-data/ComfyUI/temp:/opt/ComfyUI/temp

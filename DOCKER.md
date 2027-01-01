@@ -83,8 +83,11 @@ The gateway is built for a busy box: it reuses one keep-alive connection to Comf
 | Data | Location |
 | --- | --- |
 | Models, input, output, user settings | `./models`, `./input`, `./output`, `./user` |
+| Generated-media catalog and previews | `./user/comfyui.db`, `./previews` |
 | Custom nodes installed via Manager | `./custom_nodes` |
 | Pip packages installed via Manager | Docker volume `comfyui_venv` |
+
+The image runs with `--enable-assets`, so generated media is listed from a database (`user/comfyui.db`) instead of the in-memory history. `output/`, `previews/` and `user/` are mounted from the host, so images and videos stay listed in the browser after a redeploy; the startup scan picks up files already in `output/`.
 
 On a major image update, wipe the venv volume so packages match the new image:
 

@@ -13,6 +13,7 @@ services:
       - ./models:/opt/ComfyUI/models
       - ./input:/opt/ComfyUI/input
       - ./output:/opt/ComfyUI/output
+      - ./previews:/opt/ComfyUI/previews
       - ./user:/opt/ComfyUI/user
       - ./custom_nodes:/opt/ComfyUI/custom_nodes
       - venv:/opt/venv

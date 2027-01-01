@@ -80,5 +80,8 @@ HEALTHCHECK --start-period=120s --interval=30s --timeout=10s --retries=3 \
 # --enable-compress-response-body: gzips JSON/text replies, which is what
 # makes /api/object_info (several MB of node definitions) load fast over
 # Tailscale. The gateway in front re-frames the chunked reply for the browser.
+# --enable-assets: keeps the generated-media catalog in user/comfyui.db and
+# previews in previews/, so generated media stays listed after a redeploy
+# instead of living only in the in-memory history.
 ENTRYPOINT ["/opt/ComfyUI/docker-entrypoint.sh"]
-CMD ["python", "main.py", "--listen", "0.0.0.0", "--port", "8188", "--enable-manager", "--enable-compress-response-body", "--disable-auto-launch"]
+CMD ["python", "main.py", "--listen", "0.0.0.0", "--port", "8188", "--enable-manager", "--enable-assets", "--enable-compress-response-body", "--disable-auto-launch"]
