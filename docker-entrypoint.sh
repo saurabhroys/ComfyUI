@@ -30,15 +30,12 @@ if grep -q '^security_level' "$manager_config"; then
   sed -i 's/^security_level *=.*/security_level = middle/' "$manager_config"
 fi
 
-# Custom nodes baked into the image: ComfyUI-Crystools (CPU/RAM/GPU/VRAM/disk
-# monitor in the menu bar) and comfyui-model-downloader (server-side missing
-# model downloads with pause/resume). custom_nodes is a bind mount on the VPS,
-# so a copy baked there would be hidden — seed it on first boot instead.
-# Delete a folder to let a newer image replace it.
+# Nodes bundled in the image (ComfyUI-Crystools, comfyui-model-downloader,
+# comfyui-download-on-click) are loaded from preinstalled_nodes through the
+# image's extra_model_paths.yaml. Earlier images copied them into the
+# custom_nodes volume; remove those copies so each node is loaded once.
 for node in ComfyUI-Crystools comfyui-model-downloader comfyui-download-on-click; do
-  if [ ! -d "/opt/ComfyUI/custom_nodes/$node" ] && [ -d "/opt/ComfyUI/preinstalled_nodes/$node" ]; then
-    cp -r "/opt/ComfyUI/preinstalled_nodes/$node" /opt/ComfyUI/custom_nodes/
-  fi
+  rm -rf "/opt/ComfyUI/custom_nodes/$node"
 done
 
 # Extra ComfyUI flags from the environment, space-separated

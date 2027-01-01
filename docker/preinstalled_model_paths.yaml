@@ -1,0 +1,5 @@
+# Nodes bundled in the image live in preinstalled_nodes and are loaded from
+# there. The custom_nodes folder is a host volume, which would hide anything
+# baked into it.
+image:
+  custom_nodes: /opt/ComfyUI/preinstalled_nodes

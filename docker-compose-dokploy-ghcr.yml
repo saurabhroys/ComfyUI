@@ -70,7 +70,10 @@ services:
   # interpolate and truncate arriving through Dokploy's .env. A missing or
   # empty password makes this container exit instead of serving the UI open.
   gateway:
-    image: python:3-alpine
+    # Same pinned image as comfyui, so the gateway code is baked in (no host
+    # bind mount) and the workflow tag bump recreates this container too.
+    image: ghcr.io/saurabhroys/comfyui:0.47.0.18
+    pull_policy: always
     container_name: comfyui-gateway
     restart: unless-stopped
     ports:
@@ -78,14 +81,12 @@ services:
       - "100.87.19.97:8188:8188"
     networks:
       - dokploy-network
-    volumes:
-      - ./docker/gateway/gateway.py:/app/gateway.py:ro
     environment:
       - AUTH_USER=${COMFYUI_AUTH_USER:-comfy}
       - AUTH_PASSWORD=${COMFYUI_AUTH_PASSWORD:?set COMFYUI_AUTH_PASSWORD in the Dokploy environment}
       - BACKEND_HOST=comfyui
       - BACKEND_PORT=8188
-    command: python3 /app/gateway.py
+    command: ["python3", "/opt/ComfyUI/docker/gateway/gateway.py"]
 
 networks:
   dokploy-network:

@@ -34,7 +34,7 @@ For gated repositories set `HF_TOKEN` (or `HUGGING_FACE_HUB_TOKEN`) and `CIVITAI
 
 ## Server stats in the browser
 
-The image bundles `ComfyUI-Crystools`, whose resource monitor shows CPU, RAM, GPU utilisation, VRAM, GPU model, GPU temperature and disk usage in the ComfyUI menu bar. The entrypoint copies it into `custom_nodes` on first boot (baked copies would be hidden by that bind mount). Adjust refresh rate and which resources are shown in Settings → Crystools; set the refresh rate to `0` to disable it. To update it, delete `custom_nodes/ComfyUI-Crystools` on the host and restart on a newer image.
+The image bundles `ComfyUI-Crystools`, whose resource monitor shows CPU, RAM, GPU utilisation, VRAM, GPU model, GPU temperature and disk usage in the ComfyUI menu bar. It is loaded from `/opt/ComfyUI/preinstalled_nodes` inside the image (through the image's `extra_model_paths.yaml`), not from the `custom_nodes` volume, so the host folder cannot hide it or keep an old copy. Adjust refresh rate and which resources are shown in Settings → Crystools; set the refresh rate to `0` to disable it. A new image brings the current copy; old copies in `custom_nodes` are removed at startup.
 
 ## Manager advanced options
 
@@ -65,7 +65,7 @@ Then open `https://your-domain.com`. Open firewall ports 80/443 (`sudo ufw allow
 
 ## Password gate (Dokploy compose)
 
-`docker-compose-dokploy-ghcr.yml` does not publish ComfyUI at all. A `gateway` service (a small stdlib-only Python proxy with a login page) owns the only published port; ComfyUI stays reachable only inside `dokploy-network`. Opening the URL shows a sign-in form — after login an HttpOnly cookie covers the UI, uploads and the `/ws` progress socket, and a **Log out** button appears in the corner of the UI (or visit `/logout`).
+`docker-compose-dokploy-ghcr.yml` does not publish ComfyUI at all. A `gateway` service (a small stdlib-only Python proxy with a login page, running from the same image as ComfyUI) owns the only published port; ComfyUI stays reachable only inside `dokploy-network`. Opening the URL shows a sign-in form — after login an HttpOnly cookie covers the UI, uploads and the `/ws` progress socket, and a **Log out** button appears in the corner of the UI (or visit `/logout`).
 
 Set two values in the Dokploy environment, then redeploy:
 

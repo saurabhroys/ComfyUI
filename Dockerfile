@@ -34,9 +34,11 @@ RUN pip install torch torchvision torchaudio --extra-index-url https://download.
 RUN pip install -r requirements.txt \
     && pip install -r manager_requirements.txt
 
+# Nodes bundled in the image go to preinstalled_nodes, not custom_nodes: that
+# folder is a bind mount on the VPS and would hide them. ComfyUI loads
+# preinstalled_nodes through docker/preinstalled_model_paths.yaml (copied below).
+
 # Resource monitor for the browser UI (CPU, RAM, GPU, VRAM, GPU temp and disk).
-# Staged outside custom_nodes because that directory is a bind mount on the VPS
-# and would hide anything baked into it; the entrypoint copies it in.
 RUN git clone --depth 1 https://github.com/crystian/ComfyUI-Crystools.git /opt/ComfyUI/preinstalled_nodes/ComfyUI-Crystools \
     && pip install --no-cache-dir -r /opt/ComfyUI/preinstalled_nodes/ComfyUI-Crystools/requirements.txt
 
@@ -48,6 +50,9 @@ RUN git clone --depth 1 https://github.com/XmYx/comfyui-model-downloader.git /op
 # Rewrites the stock missing-models Download click into one of those jobs, so
 # the panel's own button downloads on the server with progress in the page.
 COPY docker/download-on-click /opt/ComfyUI/preinstalled_nodes/comfyui-download-on-click
+
+# Adds the in-image node folder to ComfyUI's custom_nodes search paths.
+COPY docker/preinstalled_model_paths.yaml /opt/ComfyUI/extra_model_paths.yaml
 
 # App code. Runtime dirs (models, input, output, user) are volumes on the VPS.
 COPY . .
