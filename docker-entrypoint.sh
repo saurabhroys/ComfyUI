@@ -16,6 +16,7 @@ mkdir -p \
 # pip installs. Lives in the user volume, so the setting survives image updates.
 # security_level is middle, not normal: model-downloader refuses server-side
 # transfers at a stricter level, and it is what makes in-browser downloads work.
+mkdir -p /opt/ComfyUI/user/__manager
 manager_config=/opt/ComfyUI/user/__manager/config.ini
 if [ ! -f "$manager_config" ]; then
   cat > "$manager_config" <<'EOF'
